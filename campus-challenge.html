@@ -985,7 +985,8 @@ const SCIENCE_UNITS=[
  {name:'燃燒與生鏽',activities:['空氣與燃燒有什麼關係','燃燒的條件與如何滅火','為何會生鏽與如何防鏽']}
 ];
 const keyOf=q=>q.unit+'-'+q.activity;
-const selectedQuestions=(chosen=picked,course=subject)=>bank.filter(q=>q.subject===course&&chosen.includes(keyOf(q)));
+let bankType='all',cloudLoading=false,baseBank=[];
+const selectedQuestions=(chosen=picked,course=subject,type=bankType)=>bank.filter(q=>q.subject===course&&chosen.includes(keyOf(q))&&(type==='all'||q.options.length===Number(type)));
 function bankDescription(chosen){
  const units=subject==='social'?SOCIAL_UNITS:subject==='math'?MATH_UNITS:SCIENCE_UNITS;
  const chosenUnits=units.filter((u,i)=>u.activities.some((_,j)=>chosen.includes((subject==='social'||subject==='math'?u.id:String(i+1))+'-'+(j+1))));
@@ -1020,31 +1021,32 @@ function normalize(q,i){
 }
 function setStatus(s){const statusNode=$('status');if(statusNode)statusNode.textContent=s;const el=$('turnSummary');if(el)el.textContent=s;const ranks=$('briefRanking');if(ranks){ranks.textContent=players.length?players.map((p,i)=>icons[i]+' '+p.name+': '+(p.rank?'第'+p.rank+'名':p.score+'分')).join(' ｜ '):'玩家名單準備中'}}function popup(s){$('modal').innerHTML=s;$('overlay').hidden=false}function close(){if(busy)return;$('overlay').hidden=true}function normalAction(label,fn,klass='green'){const b=document.createElement('button');b.className='ctl '+klass;b.textContent=label;b.onclick=fn;return b}function footer(buttons){let row=document.createElement('div');row.className='actions';buttons.forEach(b=>row.append(b));$('modal').append(row)}function bbAction(label,fn,klass='green'){const b=document.createElement('button');b.className='bb-btn '+klass;b.textContent=label;b.onclick=fn;return b}function setBlackboard(title,body,actions=[],badge='作答區'){ $('bbTitle').textContent=title;$('bbBadge').textContent=badge;$('bbBody').innerHTML=body;const wrap=$('bbActions');wrap.innerHTML='';actions.forEach(a=>wrap.append(a)) }function setBlackboardIdle(){setBlackboard('黑板作答區','<h3>準備開始</h3><p>請先在遊戲設定區選擇 <span class="bb-highlight">題庫</span> 與 <span class="bb-highlight">2～6 位玩家</span>。</p><p>遊戲開始後，這裡會顯示題目、作答按鈕、抽到的卡片效果與下一步提示。</p><p class="bb-note">自然、社會、數學題庫分開選擇，不混合出題，作答請使用下方大黑板。</p>',[], '待命中')}function setDeckText(type,text){const id=type==='機會'?'chanceDeckText':'fateDeckText';const el=$(id);if(el)el.textContent=text}function showDeckIntro(type){if(phase==='playing'&&$('bbBadge')?.textContent==='題目區')return alert('請先完成目前的題目');const list=(type==='機會'?chance:fate).slice(0,4).map(c=>'<li>'+html(c[0])+'：'+html(c[1])+'</li>').join('');setBlackboard(type==='機會'?'⭐ 機會卡區':'🎴 命運卡區','<h3>'+html(type==='機會'?'機會卡說明':'命運卡說明')+'</h3><p>踩到「'+html(type)+'」格時，會從這一疊卡片中隨機抽一張。</p><ul>'+list+'</ul><p class="bb-note">抽卡效果只影響本局遊戲，不直接改動 FunDesk 積點。</p>',[bbAction('知道了',()=>setBlackboardIdle(),'blue')], type+'卡')}
 function bankCount(){return selectedQuestions().length}function presentBank(){
- let course=subject,chosen=[...picked],currentUnit='';
+ let course=subject,chosen=[...picked],currentUnit='',type=bankType;
  const definitions=()=>course==='social'?SOCIAL_UNITS:course==='math'?MATH_UNITS:SCIENCE_UNITS;
  const unitId=(u,i)=>course==='social'||course==='math'?u.id:String(i+1);
  const possible=()=>definitions().flatMap((u,i)=>currentUnit&&currentUnit!==unitId(u,i)?[]:u.activities.map((name,j)=>({key:unitId(u,i)+'-'+(j+1),unit:u.name,activity:j+1,name})));
- popup('<h2>📚 大富翁題庫選擇</h2><p class="subtle">依序選擇科目、單元，再勾選活動。不同科目題目不會混合。</p><div class="bank-cascade"><label>① 科目<select id="bankSubject"><option value="science">🔬 自然</option><option value="social">🌏 社會</option><option value="math">🔢 數學</option></select></label><label>② 單元<select id="bankUnit"></select></label></div><div class="bank-activity-group"><b>③ 活動（可複選）</b><div id="bankChips" class="bank-units"></div></div><p class="mini-status" id="bankCount"></p><p class="subtle" id="cloudStatus"></p>');
- $('bankSubject').value=course;
+ popup('<h2>📚 大富翁題庫選擇</h2><p class="subtle">依序選擇科目、單元，再勾選活動。不同科目題目不會混合。</p><div class="bank-cascade"><label>① 科目<select id="bankSubject"><option value="science">🔬 自然</option><option value="social">🌏 社會</option><option value="math">🔢 數學</option></select></label><label>② 單元<select id="bankUnit"></select></label></div><div class="bank-activity-group"><b>③ 活動（可複選）</b><div id="bankChips" class="bank-units"></div></div><label>④ 題型<select id="bankType"><option value="all">全部題型</option><option value="2">是非題</option><option value="4">選擇題</option></select></label><p class="mini-status" id="bankCount"></p><p class="subtle" id="cloudStatus"></p><button type="button" class="ctl" id="bankReload">↻ 重新整理線上題庫</button>');
+ $('bankSubject').value=course;$('bankType').value=type;
  function units(){
   const sel=$('bankUnit');sel.replaceChildren();const all=document.createElement('option');all.value='';all.textContent='全部單元';sel.append(all);
   definitions().forEach((u,i)=>{const o=document.createElement('option');o.value=unitId(u,i);o.textContent='第'+(course==='social'||course==='math'?u.id:['一','二','三','四'][i])+'單元｜'+u.name;sel.append(o)});
   currentUnit='';sel.value='';
  }
  function render(){
-  $('bankChips').innerHTML=possible().map(a=>'<label class="bank-activity"><input type="checkbox" class="activity-toggle" value="'+html(a.key)+'" '+(chosen.includes(a.key)?'checked':'')+'><span class="activity-name">'+html(a.unit)+'｜活動'+a.activity+' '+html(a.name)+'</span><small class="activity-count">'+bank.filter(q=>q.subject===course&&keyOf(q)===a.key).length+' 題</small></label>').join('');
-  $('bankCount').textContent='已選 '+chosen.length+' 個活動，共 '+selectedQuestions(chosen,course).length+' 題';
+  $('bankChips').innerHTML=possible().map(a=>'<label class="bank-activity"><input type="checkbox" class="activity-toggle" value="'+html(a.key)+'" '+(chosen.includes(a.key)?'checked':'')+'><span class="activity-name">'+html(a.unit)+'｜活動'+a.activity+' '+html(a.name)+'</span><small class="activity-count">'+selectedQuestions([a.key],course,type).length+' 題</small></label>').join('');
+  $('bankCount').textContent='已選 '+chosen.length+' 個活動，共 '+selectedQuestions(chosen,course,type).length+' 題';
   $('cloudStatus').textContent=course==='social'?'社會科：目前載入 '+bank.filter(q=>q.subject==='social').length+' 題':course==='math'?'數學科：目前載入 '+bank.filter(q=>q.subject==='math').length+' 題':cloudReport;
  }
  $('bankSubject').onchange=()=>{course=$('bankSubject').value;chosen=course===subject?[...picked]:[];units();render()};
  $('bankUnit').onchange=()=>{currentUnit=$('bankUnit').value;render()};
  $('bankChips').onchange=e=>{const el=e.target;if(!el.classList.contains('activity-toggle'))return;if(el.checked){if(!chosen.includes(el.value))chosen.push(el.value)}else chosen=chosen.filter(k=>k!==el.value);render()};
+ $('bankType').onchange=()=>{type=$('bankType').value;render()};$('bankReload').onclick=async()=>{if(phase!=='setup')return alert('請於遊戲開始前更新');$('cloudStatus').textContent='正在更新…';await cloudBank();if($('bankChips'))render()};
  units();render();
  footer([normalAction('取消',close,'purple'),normalAction('儲存題庫',()=>{
   if(phase!=='setup')return alert('遊戲進行中無法更換題庫，請結束或重玩後再設定');
   if(!chosen.length)return alert('請先選擇活動');
-  if(!selectedQuestions(chosen,course).length)return alert('所選活動尚無可用題目');
-  subject=course;picked=chosen;used.clear();syncBankSummary();close();setStatus('已選 '+(course==='social'?'社會':course==='math'?'數學':'自然')+' '+chosen.length+' 個活動，共 '+bankCount()+' 題');
+  if(!selectedQuestions(chosen,course,type).length)return alert('所選活動尚無可用題目');
+  subject=course;picked=chosen;bankType=type;used.clear();syncBankSummary();close();setStatus('已選 '+(course==='social'?'社會':course==='math'?'數學':'自然')+' '+chosen.length+' 個活動，共 '+bankCount()+' 題');
  },'green')]);
 }
 function classDisplay(p){const c=classes.find(x=>x.code===p.code);return String(c?.label||p.classLabel||p.code).trim()}function studentDisplay(p){return classDisplay(p)+' '+p.no+'號 '+p.name}function presentPlayers(){popup('<h2>👫 從 FunDesk 選擇玩家</h2><p class="subtle">需由同一網站的 FunDesk 教師工作台開啟本遊戲。學生資料不寫入網頁檔案。</p><p class="mini-status" id="rosterStatus">'+(classes.length?'已取得 '+classes.length+' 個班級':'尚未收到 FunDesk 名單')+'</p><label class="field">選擇班級 <select id="clazz">'+classes.map(c=>'<option value="'+html(c.code)+'">'+html(c.label||c.code)+'</option>').join('')+'</select></label><label class="field">選擇學生 <select id="student"></select></label><div class="picked" id="picked"></div>');const fill=()=>{let c=classes.find(c=>c.code===$('clazz').value);$('student').innerHTML=(c?.students||[]).map(s=>'<option value="'+html(s.id)+'">'+html(s.no+'號 '+s.name)+'</option>').join('')};const repaint=()=>{$('picked').innerHTML=players.map((p,i)=>'<div class="item">'+icons[i]+' '+html(studentDisplay(p))+'</div>').join('')};if(classes.length){fill();$('clazz').onchange=fill}repaint();footer([normalAction('＋ 加入學生',()=>{if(phase!=='setup')return alert('遊戲開始後不可更換玩家');if(players.length>=6)return alert('最多六位玩家');const c=classes.find(x=>x.code===$('clazz').value),s=c?.students?.find(x=>x.id===$('student').value);if(!s)return alert('先選班級與學生');if(players.some(p=>p.id===s.id&&p.code===c.code))return alert('同一學生不可重複參賽');players.push({...s,code:c.code,classLabel:c.label||c.code,steps:0,score:0,rank:0});repaint();updateTokens();},'blue'),normalAction('移除最後一位',()=>{if(phase!=='setup')return;players.pop();repaint();updateTokens()},'purple'),normalAction('完成',close)])}
@@ -1114,38 +1116,39 @@ function end(){phase='ended';$('roll').disabled=true;const win=placed.slice(0,pl
 function reset(){document.body.classList.remove('campus-answer-focus','campus-explanation-focus');if(phase==='playing'&&!confirm('確定放棄本局，重新設定玩家？'))return;busy=false;close();phase='setup';players=[];placed=[];rewardSent=false;active=0;$('face').textContent='—';$('roll').disabled=true;updateTokens();setStatus('請選科目、單元、活動及 2～6 位玩家');setBlackboardIdle();setDeckText('機會','點此查看機會卡說明');setDeckText('命運','點此查看命運卡說明')}
 function loadRoster(){if(!token||!window.opener)return;window.addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==window.opener||e.data?.token!==token)return;if(e.data.kind==='fundesk-monopoly-roster'){classes=(e.data.classes||[]).filter(c=>Array.isArray(c.students)).map(c=>({code:String(c.code),label:String(c.label),students:c.students.map(s=>({id:String(s.id),name:String(s.name),no:Number(s.no),avatar:String(s.avatar||'')}))}));setStatus('已連接 FunDesk '+classes.length+' 班，請選擇玩家')}else if(e.data.kind==='fundesk-monopoly-award-result'){alert(e.data.ok?'老師已確認將得獎點數寫入 FunDesk！':'尚未完成頒獎：'+(e.data.error||'教師未確認'));if(!e.data.ok)rewardSent=false}});window.opener.postMessage({kind:'fundesk-monopoly-ready',token},location.origin)}
 // 使用既有 Supabase 公開讀取權限；沒有任何私密 service_role key。
-async function cloudBank(){
+async function cloudBank(){if(cloudLoading)return;cloudLoading=true;try{
  const url='https://ayvwsexnxvjjcrbtyoof.supabase.co',key='sb_publishable_Z2rS84mJC4BK-h4oLsNNjw_CdQz240L';
  let added=0,unclassified=0,invalid=0;const reports=[];
- const seen=new Set(bank.filter(q=>q.subject==='science').map(q=>q.unit+'|'+q.text.trim()));
+ const fresh=[...baseBank];const seen=new Set(fresh.filter(q=>q.subject==='science').map(q=>keyOf(q)+'|'+q.text.replace(/\s+/g,'')));
  for(const table of ['quiz_questions','nature_questions']){
   let total=0,accepted=0;
   try{
-   for(let offset=0;offset<5000;offset+=500){
+   for(let offset=0;true;offset+=500){
     const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000);
-    let res;try{res=await fetch(url+'/rest/v1/'+table+'?select=*&limit=500&offset='+offset,{headers:{apikey:key,Accept:'application/json'},signal:controller.signal,cache:'no-store'})}finally{clearTimeout(timeout)}
+    let res;try{res=await fetch(url+'/rest/v1/'+table+'?select=*&'+(table==='quiz_questions'?'active':'is_active')+'=eq.true&order=id.asc&limit=500&offset='+offset,{headers:{apikey:key,Accept:'application/json'},signal:controller.signal,cache:'no-store'})}finally{clearTimeout(timeout)}
     if(!res.ok){reports.push(table+': HTTP '+res.status);break}
     const rows=await res.json();if(!Array.isArray(rows)){reports.push(table+': 格式不正確');break}total+=rows.length;
     for(let i=0;i<rows.length;i++){
      const q=normalize(rows[i],table+'-'+offset+'-'+i);if(!q){invalid++;continue}
      if(!q.activity){unclassified++;continue} // 未標記活動的題目不可擅自歸類為活動 1～3。
-     const identity=q.unit+'|'+q.text.trim();if(seen.has(identity))continue;
-     q.id=table+':'+q.id;seen.add(identity);bank.push(q);added++;accepted++;
+     const identity=keyOf(q)+'|'+q.text.replace(/\s+/g,'');if(seen.has(identity))continue;
+     q.id=table+':'+q.id;seen.add(identity);fresh.push(q);added++;accepted++;
     }
     if(rows.length<500)break;
    }
    reports.push(table+': 讀取 '+total+' 筆／新增 '+accepted+' 題');
   }catch(e){reports.push(table+': '+(e?.name==='AbortError'?'連線逾時':e?.message||'連線失敗'))}
  }
+ bank=fresh;
  const counts=Array.from({length:4},(_,i)=>{const u=String(i+1);return '第'+u+'單元 '+bank.filter(q=>q.subject==='science'&&q.unit===u&&q.activity).length+'題'});
  cloudReport='已載入：'+counts.join('、')+'。線上新增 '+added+' 題。'+reports.join('；')+(unclassified?'；有 '+unclassified+' 題缺活動標記，暫不列入12活動':'')+(invalid?'；有 '+invalid+' 筆資料缺題幹、選項或答案':'');
  const info=$('cloudStatus');if(info)info.textContent=cloudReport;
  if($('bankSubject')?.value==='science'){
-  document.querySelectorAll('#bankChips .activity-toggle').forEach(input=>{const span=input.closest('label')?.querySelector('.activity-count');if(span)span.textContent=bank.filter(q=>q.subject==='science'&&keyOf(q)===input.value).length+' 題'});
-  const info=$('cloudStatus');if(info)info.textContent=cloudReport;const count=$('bankCount');if(count){const checked=[...document.querySelectorAll('#bankChips .activity-toggle:checked')].map(el=>el.value);if(checked.length)count.textContent='目前畫面已勾選 '+checked.length+' 個活動，共 '+selectedQuestions(checked,'science').length+' 題（跨單元選取以儲存結果為準）'}
+  document.querySelectorAll('#bankChips .activity-toggle').forEach(input=>{const span=input.closest('label')?.querySelector('.activity-count');if(span)span.textContent=selectedQuestions([input.value],'science',$('bankType')?.value||'all').length+' 題'});
+  const info=$('cloudStatus');if(info)info.textContent=cloudReport;const count=$('bankCount');if(count){const checked=[...document.querySelectorAll('#bankChips .activity-toggle:checked')].map(el=>el.value);if(checked.length)count.textContent='目前畫面已勾選 '+checked.length+' 個活動，共 '+selectedQuestions(checked,'science',$('bankType')?.value||'all').length+' 題（跨單元選取以儲存結果為準）'}
  }
 
-}
+}finally{cloudLoading=false}}
 const raw=window.CAMPUS_QUESTIONS||[];
 bank=raw.map(normalize).filter(Boolean);
 for(const q of (Array.isArray(window.SOCIAL_QUESTIONS)?window.SOCIAL_QUESTIONS:[])){
@@ -1167,7 +1170,7 @@ for(const q of (Array.isArray(window.FUNDESK_MATH9_QUESTIONS)?window.FUNDESK_MAT
  bank.push({subject:'math',id:String(q.id),unit:'9',activity:m[1],text:String(q.question),
   options:q.options.map(String),answer:q.answer,explanation:String(q.explanation||''),sourceId:String(q.sourceId||'')});
 }
-picked=Array.from({length:12},(_,i)=>String(1+Math.floor(i/3))+'-'+String(1+i%3));cloudReport='第一、二、四單元內建題庫已載入；正在檢查雲端第三、四單元…';setBlackboardIdle();syncBankSummary();cloudBank();loadRoster();renderBoardPlayers();
+baseBank=[...bank];picked=Array.from({length:12},(_,i)=>String(1+Math.floor(i/3))+'-'+String(1+i%3));cloudReport='第一、二、四單元內建題庫已載入；正在檢查雲端第三、四單元…';setBlackboardIdle();syncBankSummary();cloudBank();loadRoster();renderBoardPlayers();
 document.querySelectorAll('[data-panel]').forEach(b=>b.onclick=()=>({bank:presentBank,players:presentPlayers,stats:presentStats}[b.dataset.panel])());$('chanceDeckBtn').onclick=()=>showDeckIntro('機會');$('fateDeckBtn').onclick=()=>showDeckIntro('命運');$('setup').onclick=()=>phase==='setup'?presentPlayers():presentStats();$('begin').onclick=start;$('howto').onclick=presentRules;
 const fontControl=$('fontStyle');document.body.classList.add('font-cute');fontControl.value='cute';fontControl.onchange=()=>{document.body.classList.toggle('font-cute',fontControl.value==='cute');document.body.classList.toggle('font-standard',fontControl.value==='standard');};
 const fullscreen=$('fullscreen');fullscreen.onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else{window.scrollTo(0,0);await document.querySelector('.app').requestFullscreen()}}catch(err){alert('全螢幕無法啟用：'+(err?.message||'瀏覽器限制'))}};
